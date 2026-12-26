@@ -1,73 +1,77 @@
-// BotArena — hand-in entrypoint.
-// Copies the finished app and its screenshots into the output directory and
-// writes dossier.json there. Run by the grader as `node main.ts`; outside the
-// grader, MAKEFUN_OUTPUT_DIR stands in for /output. Only the standard
-// library is used, and running the program twice writes identical bytes.
+// BotArena hand-in program.
+//
+// The grader runs this file with Node 22 in a sandbox with no network.
+// It stages the finished app for judging: the static site under game/,
+// the four screenshots under screenshots/, and dossier.json describing
+// both, all written into the output directory. Outside the grader the
+// MAKEFUN_OUTPUT_DIR environment variable stands in for /output so the
+// same staging can be reproduced locally.
+//
+// Only the Node standard library is used. Staging is deterministic:
+// two runs over the same repository write byte-identical output.
 
 import { buildDossier } from './vendor/makefun-game.ts';
 import {
   chmodSync,
   cpSync,
-  existsSync,
   mkdirSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = dirname(fileURLToPath(import.meta.url));
-const outDir = resolve(process.env.MAKEFUN_OUTPUT_DIR || '/output');
+const outputDir = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
-function listFiles(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  const out: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...listFiles(full));
-    else if (entry.isFile()) out.push(full);
+// Count regular files below a directory, at any depth.
+function countFiles(dir: string): number {
+  let total = 0;
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    total += statSync(full).isDirectory() ? countFiles(full) : 1;
   }
-  return out.sort();
+  return total;
 }
 
-function main(): void {
-  const gameDir = join(repoRoot, 'game');
-  const shotsDir = join(repoRoot, 'screenshots');
+function stage(): void {
+  mkdirSync(outputDir, { recursive: true });
 
-  // Start from a clean output directory so a stale file can never leak in.
-  // Clear only its contents: the directory itself may be a mount point the
-  // program cannot remove (in the grader /output is one), so removing it
-  // would throw and exit 1 before anything is written.
-  mkdirSync(outDir, { recursive: true });
-  for (const entry of readdirSync(outDir)) {
-    rmSync(join(outDir, entry), { recursive: true, force: true });
+  // Empty the output directory but keep the directory itself: in the
+  // grader it is a mount point, so removing it would fail the run.
+  for (const name of readdirSync(outputDir)) {
+    rmSync(join(outputDir, name), { recursive: true, force: true });
   }
-  mkdirSync(join(outDir, 'game'), { recursive: true });
-  mkdirSync(join(outDir, 'screenshots'), { recursive: true });
-  // The grader reads /output as another user, so the directories it
-  // enters must be world-readable regardless of this process's umask.
-  chmodSync(join(outDir, 'game'), 0o755);
-  chmodSync(join(outDir, 'screenshots'), 0o755);
 
-  cpSync(gameDir, join(outDir, 'game'), { recursive: true });
-  cpSync(shotsDir, join(outDir, 'screenshots'), { recursive: true });
+  const stagedGame = join(outputDir, 'game');
+  const stagedShots = join(outputDir, 'screenshots');
+  mkdirSync(stagedGame, { recursive: true });
+  mkdirSync(stagedShots, { recursive: true });
 
-  const dossier = buildDossier(outDir, {
+  // The judging side reads the output as a different user, so the
+  // directories must be world-readable whatever the umask was.
+  chmodSync(stagedGame, 0o755);
+  chmodSync(stagedShots, 0o755);
+
+  cpSync(join(repoRoot, 'game'), stagedGame, { recursive: true });
+  cpSync(join(repoRoot, 'screenshots'), stagedShots, { recursive: true });
+
+  const dossier = buildDossier(outputDir, {
     text_max_bytes: 163840,
     screenshots: { max: 4, max_bytes: 262144 },
     game_max_files: 993,
     game_max_bytes: 50331648,
   });
-  // buildDossier returns the dossier document as UTF-8 bytes; write them as-is.
-  writeFileSync(join(outDir, 'dossier.json'), dossier);
-  chmodSync(join(outDir, 'dossier.json'), 0o644);
+  const dossierPath = join(outputDir, 'dossier.json');
+  writeFileSync(dossierPath, dossier);
+  chmodSync(dossierPath, 0o644);
 
-  const gameFiles = listFiles(join(outDir, 'game'));
-  const shotFiles = listFiles(join(outDir, 'screenshots'));
   console.log(
-    `BotArena: wrote ${gameFiles.length} app files and ${shotFiles.length} screenshots to ${outDir}`,
+    `BotArena staged: ${countFiles(stagedGame)} game files, ` +
+      `${countFiles(stagedShots)} screenshots, dossier.json -> ${outputDir}`,
   );
 }
 
-main();
+stage();
