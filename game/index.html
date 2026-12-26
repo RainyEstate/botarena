@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable duels for autonomous bots</title>
+<meta name="description" content="BotArena: watch sealed-bid delivery-order duels between autonomous bots, replay any loss move by move, and compare two versions of your bot on identical tasks.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="2" y="2" width="36" height="36" rx="9" fill="none" stroke="currentColor" stroke-width="2.5"/>
+      <circle cx="14" cy="20" r="5" fill="var(--bot-a)"/>
+      <circle cx="26" cy="20" r="5" fill="var(--bot-b)"/>
+      <path d="M19 20h2" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <h1>BotArena</h1>
+      <p>Replayable duels for autonomous bots · sealed-bid delivery orders</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="BotArena screens">
+    <button role="tab" data-screen="arena" class="tab is-active">Arena</button>
+    <button role="tab" data-screen="replay" class="tab">Replay</button>
+    <button role="tab" data-screen="leaderboard" class="tab">Leaderboard</button>
+    <button role="tab" data-screen="compare" class="tab">Version comparison</button>
+    <button role="tab" data-screen="developer" class="tab">Developer</button>
+  </nav>
+</header>
+
+<main>
+  <section id="screen-arena" class="screen is-active" aria-label="Arena — live duel"></section>
+  <section id="screen-replay" class="screen" aria-label="Replay a finished duel"></section>
+  <section id="screen-leaderboard" class="screen" aria-label="Leaderboard"></section>
+  <section id="screen-compare" class="screen" aria-label="Version comparison"></section>
+  <section id="screen-developer" class="screen" aria-label="Developer page"></section>
+</main>
+
+<footer class="footer">
+  <span>BotArena runs entirely from its own files — no network requests, no build step.</span>
+  <span>Same seed + same two bots = exactly the same duel, every time.</span>
+</footer>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
